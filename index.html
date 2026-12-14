@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connectable কার্ড মেকার</title>
+<meta name="theme-color" content="#A51111">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Connectable">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="jszip.min.js"></script>
+<style>
+@font-face{font-family:"Hind Siliguri";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/HindSiliguri-Regular.ttf) format("truetype")}
+@font-face{font-family:"Hind Siliguri";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/HindSiliguri-Medium.ttf) format("truetype")}
+@font-face{font-family:"Hind Siliguri";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/HindSiliguri-SemiBold.ttf) format("truetype")}
+@font-face{font-family:"Hind Siliguri";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/HindSiliguri-Bold.ttf) format("truetype")}
+:root{--red:#A51111;--ink:#1d1414;--paper:#faf7f5;--line:#e4d9d6;--mute:#6f6260;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--ink:#f4ecea;--paper:#171212;--line:#3a2e2d;--mute:#a99b98;--card:#211a1a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hind Siliguri",system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:28px;margin:0 0 4px;color:var(--red)}
+.sub{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.panel h2{font-size:17px;margin:0 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:14px;color:var(--mute);display:block;margin-bottom:2px}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+input[type=color]{width:100%;height:38px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:2px}
+textarea{min-height:110px;resize:vertical}
+button,.btn{font:inherit;font-weight:600;padding:9px 16px;border-radius:6px;border:1px solid var(--red);background:var(--red);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #e8a0a0;outline-offset:1px}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+#msg{margin:8px 0 0;font-size:14px;min-height:20px}
+#msg.err{color:#c0392b}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.item canvas{width:100%;height:auto;display:block;border-radius:4px}
+.item .nm{font-size:12px;color:var(--mute);margin:6px 0;word-break:break-all}
+.item button{width:100%;padding:6px;font-size:14px}
+code{background:var(--paper);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Connectable কার্ড মেকার</h1>
+  <p class="sub">Google Sheet-এর ক্যাপশন থেকে একসাথে সব ফটো কার্ড বানিয়ে ZIP-এ নামান।</p>
+
+  <div class="panel">
+    <h2>১. ক্যাপশন দিন</h2>
+    <div class="grid2">
+      <div><label>Google Sheet লিংক (Anyone with the link → Viewer)</label><input type="text" id="url" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+      <div><label>অথবা CSV ফাইল</label><input type="file" id="file" accept=".csv,.tsv,.txt"></div>
+    </div>
+    <div style="margin-top:10px"><label>অথবা Sheet থেকে কপি করে এখানে পেস্ট করুন</label><textarea id="paste" placeholder="card_text&#9;bg&#10;জীবনটা English Song&#10;এর মতো হয়ে গেছে..."></textarea></div>
+    <div class="row" style="margin-top:10px"><button id="load">কার্ড বানাও</button><button class="ghost" id="sample">নমুনা দিয়ে দেখো</button></div>
+    <p class="hint">কলামের নাম <code>card_text</code> (বা <code>caption</code>/<code>text</code>) হলে সেটা নেবে, না থাকলে প্রথম কলাম। ঐচ্ছিক কলাম: <code>bg</code> (যেমন #A51111, রঙ বদলাতে), <code>date</code>, <code>time</code> (ফাইলের নামে বসবে)। ক্যাপশনের ভেতরে লাইন ভাঙতে সেলে Enter বা <code>\n</code> লিখুন।</p>
+    <div id="msg"></div>
+  </div>
+
+  <div class="panel">
+    <h2>২. ডিজাইন</h2>
+    <div class="grid2">
+      <div><label>সাইজ</label><select id="ratio"><option value="916">৯:১৬ (Reel)</option><option value="11">১:১ (স্কয়ার)</option><option value="45">৪:৫</option></select></div>
+      <div><label>ব্যাকগ্রাউন্ড</label><input type="color" id="bg" value="#A51111"></div>
+      <div><label>লেখার রঙ</label><input type="color" id="fg" value="#ffffff"></div>
+      <div><label>ফন্ট ওজন</label><select id="weight"><option value="700">Bold</option><option value="600">SemiBold</option><option value="500">Medium</option></select></div>
+      <div><label>ক্যাপশনের সাইজ (px)</label><input type="number" id="size" value="86" min="30" max="160"></div>
+      <div><label>ব্র্যান্ডিং লেখা</label><input type="text" id="brand" value="কানেক্টেবল"></div>
+    </div>
+  </div>
+
+  <div class="row" style="margin-bottom:12px">
+    <button id="zip" disabled>সব কার্ড ZIP-এ নামান</button>
+    <span id="count" class="hint"></span>
+  </div>
+  <div id="cards"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SIZES = {916:[1080,1920], 11:[1080,1080], 45:[1080,1350]};
+const TEXT_KEYS = ['card_text','caption','text','card','ক্যাপশন'];
+let items = [];
+
+function setMsg(t, err){ const m=$('#msg'); m.textContent=t; m.className=err?'err':''; }
+
+function parse(text){
+  text = text.replace(/^\uFEFF/, '');
+  const delim = text.split('\n')[0].includes('\t') ? '\t' : ',';
+  const out=[]; let row=[], cur='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===delim){ row.push(cur); cur=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(cur); cur=''; out.push(row); row=[]; }
+    else cur+=c;
+  }
+  if(cur!==''||row.length){ row.push(cur); out.push(row); }
+  return out.filter(r=>r.some(x=>x.trim()!==''));
+}
+
+function toItems(arr){
+  if(!arr.length) return [];
+  const head = arr[0].map(h=>h.trim().toLowerCase());
+  const hasHead = head.some(h=>TEXT_KEYS.includes(h));
+  const idx = hasHead ? head.findIndex(h=>TEXT_KEYS.includes(h)) : 0;
+  const col = n => head.indexOf(n);
+  const get = (r,n) => hasHead && col(n)>=0 ? (r[col(n)]||'').trim() : '';
+  return (hasHead?arr.slice(1):arr).map(r=>({
+    text:(r[idx]||'').replace(/\\n/g,'\n').trim(),
+    bg:get(r,'bg'), date:get(r,'date'), time:get(r,'time')
+  })).filter(x=>x.text);
+}
+
+function wrap(ctx, text, maxW){
+  const lines=[];
+  for(const para of text.split('\n')){
+    let cur='';
+    for(const w of para.split(/\s+/).filter(Boolean)){
+      const t = cur ? cur+' '+w : w;
+      if(ctx.measureText(t).width<=maxW) cur=t; else { if(cur) lines.push(cur); cur=w; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+function draw(canvas, item, scale){
+  const [W,H] = SIZES[$('#ratio').value];
+  canvas.width = Math.round(W*scale); canvas.height = Math.round(H*scale);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(scale,0,0,scale,0,0);
+  ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(item.bg) ? item.bg : $('#bg').value;
+  ctx.fillRect(0,0,W,H);
+  const fg = $('#fg').value; ctx.fillStyle = fg;
+  const wt = $('#weight').value;
+  const font = s => `${wt} ${s}px "Hind Siliguri", sans-serif`;
+  const tall = H>1500, safeT = tall?250:120, safeB = tall?420:120, margin = 90;
+  let sz = +$('#size').value || 86, lines, lh;
+  for(;;){
+    ctx.font = font(sz); lines = wrap(ctx, item.text, W-2*margin); lh = sz*1.28;
+    if(lines.length*lh <= H-safeT-safeB || sz<36) break; sz -= 4;
+  }
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const y0 = safeT + (H-safeT-safeB-lines.length*lh)/2;
+  lines.forEach((ln,i)=>ctx.fillText(ln, W/2, y0+lh*(i+0.5)));
+  const brand = $('#brand').value.trim();
+  if(brand){
+    ctx.textAlign='left'; ctx.font = font(52); ctx.fillText(brand, 70, 120);
+    ctx.textAlign='right'; ctx.font = font(46); ctx.fillText(brand, W-70, H-(tall?305:90));
+  }
+}
+
+function fname(it,i){
+  const base = [it.date,it.time].filter(Boolean).join('_').replace(/[^\w\-]+/g,'-');
+  return String(i+1).padStart(3,'0') + (base?'_'+base:'') + '.png';
+}
+
+function render(){
+  const box = $('#cards'); box.innerHTML='';
+  items.forEach((it,i)=>{
+    const d = document.createElement('div'); d.className='item';
+    const c = document.createElement('canvas'); draw(c,it,0.25);
+    const n = document.createElement('div'); n.className='nm'; n.textContent = fname(it,i);
+    const b = document.createElement('button'); b.className='ghost'; b.textContent='PNG নামান';
+    b.onclick = async()=>{ const blob = await toBlob(it); save(blob, fname(it,i)); };
+    d.append(c,n,b); box.append(d);
+  });
+  $('#zip').disabled = !items.length;
+  $('#count').textContent = items.length ? items.length+'টা কার্ড তৈরি' : '';
+}
+
+function toBlob(it){
+  const c = document.createElement('canvas'); draw(c,it,1);
+  return new Promise(res=>c.toBlob(res,'image/png'));
+}
+function save(blob,name){
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+async function ready(){
+  try{ await document.fonts.load('700 40px "Hind Siliguri"','অআকক্টেন্ত'); await document.fonts.load('600 40px "Hind Siliguri"','ক'); await document.fonts.load('500 40px "Hind Siliguri"','ক'); }catch(e){}
+}
+
+function sheetCsvUrl(u){
+  const m = u.match(/\/d\/([\w-]+)/); if(!m) return u;
+  const g = u.match(/[#&?]gid=(\d+)/);
+  return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${g?'&gid='+g[1]:''}`;
+}
+
+async function loadAll(){
+  setMsg('');
+  let text = $('#paste').value.trim();
+  const url = $('#url').value.trim();
+  const f = $('#file').files[0];
+  try{
+    if(f) text = await f.text();
+    else if(!text && url){
+      const r = await fetch(sheetCsvUrl(url)); if(!r.ok) throw new Error('fetch');
+      text = await r.text();
+    }
+  }catch(e){
+    setMsg('Sheet লিংক থেকে পড়া গেল না। Sheet-এর শেয়ারিং "Anyone with the link" করুন, অথবা কপি-পেস্ট বা CSV ফাইল ব্যবহার করুন।', true); return;
+  }
+  if(!text){ setMsg('আগে ক্যাপশন দিন: লিংক, CSV ফাইল বা পেস্ট।', true); return; }
+  items = toItems(parse(text));
+  if(!items.length){ setMsg('কোনো ক্যাপশন পাওয়া যায়নি। কলামের নাম card_text রাখুন।', true); return; }
+  await ready(); render();
+}
+
+$('#load').onclick = loadAll;
+$('#sample').onclick = async()=>{
+  $('#paste').value = 'card_text\tbg\n"জীবনটা English Song\nএর মতো হয়ে গেছে,\nমজা পাই ঠিকই\nকিন্তু কিছুই বুঝি না...!"\t\n"সবাই বলে সময় সব ঠিক করে দেয়,\nসময়ই তো আসল সমস্যা"\t#1B2A4A';
+  await loadAll();
+};
+['ratio','bg','fg','weight','size','brand'].forEach(id=>$('#'+id).addEventListener('input',()=>{ if(items.length) render(); }));
+
+$('#zip').onclick = async()=>{
+  const btn=$('#zip'); btn.disabled=true;
+  try{
+    const zip=new JSZip();
+    for(let i=0;i<items.length;i++){
+      $('#count').textContent = `তৈরি হচ্ছে ${i+1}/${items.length}...`;
+      zip.file(fname(items[i],i), await toBlob(items[i]));
+    }
+    $('#count').textContent='ZIP বানানো হচ্ছে...';
+    const blob = await zip.generateAsync({type:'blob'});
+    save(blob,'connectable-cards.zip');
+    $('#count').textContent = items.length+'টা কার্ড নামানো হয়েছে';
+  }catch(e){ setMsg('ZIP বানাতে সমস্যা হয়েছে। একটা একটা করে PNG নামান।', true); }
+  btn.disabled=false;
+};
+if('serviceWorker' in navigator){ window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{})); }
+</script>
+</body>
+</html>

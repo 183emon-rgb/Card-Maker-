@@ -1,0 +1,26 @@
+{
+  "name": "Connectable কার্ড মেকার",
+  "short_name": "Connectable",
+  "description": "Google Sheet থেকে ফটো কার্ড বানান",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#A51111",
+  "theme_color": "#A51111",
+  "lang": "bn",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
